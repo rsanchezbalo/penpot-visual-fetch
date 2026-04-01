@@ -5,7 +5,9 @@
   "scripts": {
     "build": "esbuild src/background.js --bundle --minify --sourcemap --outfile=background.js",
     "dev": "esbuild src/background.js --bundle --sourcemap --outfile=background.js --watch",
-    "watch": "esbuild src/background.js --bundle --sourcemap --outfile=background.js --watch"
+    "watch": "esbuild src/background.js --bundle --sourcemap --outfile=background.js --watch",
+    "pack:chrome": "npm run build && powershell -Command \"Compress-Archive -Force -Path background.js,manifest.json,icons -DestinationPath penpot-visual-fetch-chrome.zip\"",
+    "pack:firefox": "npm run build && powershell -Command \"Compress-Archive -Force -Path background.js,manifest.json,icons -DestinationPath penpot-visual-fetch-firefox.zip\""
   },
   "devDependencies": {
     "esbuild": "^0.24.0"
