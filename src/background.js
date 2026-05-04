@@ -2200,7 +2200,7 @@ function showToast(
 
     const newItem = document.createElement("div");
     newItem.className = "ps-bar__slide";
-    newItem.innerHTML = message;
+    newItem.textContent = message;
     wrapper?.appendChild(newItem);
 
     requestAnimationFrame(() =>
@@ -2254,6 +2254,12 @@ function showToast(
         position: fixed;
         user-select: none;
         z-index: calc(infinity);
+      }
+
+      .ps-bar__dock--hide-on-hover:hover .ps-bar {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 180ms ease;
       }
 
       .ps-bar {
@@ -2385,36 +2391,41 @@ function showToast(
         will-change: left, width;
       }
 
-      ${
-        hideOnHover
-          ? `
-      .ps-bar__dock:hover .ps-bar {
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 180ms ease;
-      }`
-          : ""
-      }
     </style>
     <div class="ps-bar__dock">
-      <div class="ps-bar"${variant === "success" ? " data-done" : ""}>
+      <div class="ps-bar">
         <svg class="ps-bar__icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 261.92 345.94" width="14" height="18">
           <g transform="translate(136.64258,-280.3457)">
-            <path fill="${ICON_COLOR}" d="m -68.324219,280.3457 -36.376951,51.23633 0,28.96289 -31.65625,15.05664 -0.28516,-0.13476 0,11.90234 0,177.05078 123.417971,58.30664 7.5429684,3.56055 7.5410156,-3.56055 123.419925,-58.30664 0,-188.95312 -0.23242,0.10937 -31.666021,-15.06055 0,-28.93359 -1.107421,-1.55859 -35.271485,-49.67774 -36.378906,51.23633 0,0.0508 -26.4707032,-37.28125 -26.2656248,36.99414 -0.939453,-1.32226 -35.271485,-49.67774 z m 6.435547,29.76172 14.070313,19.81641 -41.011719,0 13.90625,-19.58399 13.035156,-0.23242 z m 125.326172,0 14.070312,19.81641 -41.011718,0 13.904297,-19.58399 13.037109,-0.23242 z m -62.84960938,14.00781 14.07031238,19.81446 -41.009765,0 13.904296,-19.58399 13.03515662,-0.23047 z m -93.30664062,15.79493 19.451172,0 0,65.49609 -19.451172,-9.18945 0,-56.30664 z m 29.4375,0 19.353516,0 -0.002,79.35546 -19.353515,-9.14257 0.002,-70.21289 z m 95.886719,0 19.453125,0 -0.002,70.14648 -19.449219,9.1875 -0.002,-79.33398 z m 29.4375,0 19.353515,0 0,56.28515 -19.353515,9.14258 0,-65.42773 z m -92.285157,14.00586 19.451172,0 0,81.0039 -19.451172,-9.18945 0,-71.81445 z m 29.4375005,0 19.3535155,0 -0.002,71.9707 -19.35351562,9.14453 0.001953,-81.11523 z m 94.1835935,21.52539 17.125004,7.00195 -17.125004,8.08984 0,-15.09179 z m -198.080076,0.0254 0,15.08984 -17.12305,-8.08984 17.12305,-7 z m -16.85938,23.80859 108.335941,51.17773 0,155.58985 -108.335941,-51.17774 0,-155.58984 z m 231.75586,0 0,155.58984 -108.335935,51.17774 0,-155.58985 108.335935,-51.17773 z"/>
+            <path fill="currentColor" d="m -68.324219,280.3457 -36.376951,51.23633 0,28.96289 -31.65625,15.05664 -0.28516,-0.13476 0,11.90234 0,177.05078 123.417971,58.30664 7.5429684,3.56055 7.5410156,-3.56055 123.419925,-58.30664 0,-188.95312 -0.23242,0.10937 -31.666021,-15.06055 0,-28.93359 -1.107421,-1.55859 -35.271485,-49.67774 -36.378906,51.23633 0,0.0508 -26.4707032,-37.28125 -26.2656248,36.99414 -0.939453,-1.32226 -35.271485,-49.67774 z m 6.435547,29.76172 14.070313,19.81641 -41.011719,0 13.90625,-19.58399 13.035156,-0.23242 z m 125.326172,0 14.070312,19.81641 -41.011718,0 13.904297,-19.58399 13.037109,-0.23242 z m -62.84960938,14.00781 14.07031238,19.81446 -41.009765,0 13.904296,-19.58399 13.03515662,-0.23047 z m -93.30664062,15.79493 19.451172,0 0,65.49609 -19.451172,-9.18945 0,-56.30664 z m 29.4375,0 19.353516,0 -0.002,79.35546 -19.353515,-9.14257 0.002,-70.21289 z m 95.886719,0 19.453125,0 -0.002,70.14648 -19.449219,9.1875 -0.002,-79.33398 z m 29.4375,0 19.353515,0 0,56.28515 -19.353515,9.14258 0,-65.42773 z m -92.285157,14.00586 19.451172,0 0,81.0039 -19.451172,-9.18945 0,-71.81445 z m 29.4375005,0 19.3535155,0 -0.002,71.9707 -19.35351562,9.14453 0.001953,-81.11523 z m 94.1835935,21.52539 17.125004,7.00195 -17.125004,8.08984 0,-15.09179 z m -198.080076,0.0254 0,15.08984 -17.12305,-8.08984 17.12305,-7 z m -16.85938,23.80859 108.335941,51.17773 0,155.58985 -108.335941,-51.17774 0,-155.58984 z m 231.75586,0 0,155.58984 -108.335935,51.17774 0,-155.58985 108.335935,-51.17773 z"/>
           </g>
         </svg>
         <svg class="ps-bar__check" width="20" height="20" viewBox="0 0 20 20">
-          <path fill-rule="evenodd" clip-rule="evenodd" fill="${ICON_COLOR}"
+          <path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"
             d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z"/>
         </svg>
         <div class="ps-bar__body">
           <div class="ps-bar__track">
-            <div class="ps-bar__slide">${message}</div>
+            <div class="ps-bar__slide"></div>
           </div>
         </div>
-        ${showProgressBar ? `<div class="ps-bar__meter ps-bar__meter--sweep"></div>` : ""}
       </div>
     </div>`;
+
+  // Apply dynamic properties via DOM (no innerHTML with dynamic values)
+  const barEl = shadow.querySelector(".ps-bar");
+  const dockEl = shadow.querySelector(".ps-bar__dock");
+  if (variant === "success") barEl.setAttribute("data-done", "");
+  if (hideOnHover) dockEl.classList.add("ps-bar__dock--hide-on-hover");
+  shadow.querySelectorAll(".ps-bar__icon, .ps-bar__check").forEach((el) => (el.style.color = ICON_COLOR));
+  if (showProgressBar) {
+    const meter = document.createElement("div");
+    meter.className = "ps-bar__meter ps-bar__meter--sweep";
+    barEl.appendChild(meter);
+  }
+
+  // Set message text safely (no innerHTML)
+  const slideEl = shadow.querySelector(".ps-bar__slide");
+  if (slideEl) slideEl.textContent = message;
 
   // Measure initial message width once fonts are ready
   requestAnimationFrame(() =>
@@ -2563,14 +2574,10 @@ function hidePickedIndicator() {
   setTimeout(cleanup, 350);
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// CONTENT SCRIPT: plugin install nudge
-// When on a Penpot workspace, checks if the Visual Fetch plugin is installed.
-// If not, shows a dismissable tooltip prompting the user to install it.
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-function checkAndNudgePlugin() {
-  const STORAGE_KEY = "penpotVisualFetchNudgeDismissed";
-  const PLUGIN_URL = "http://localhost:7654/manifest.json";
+// checkAndNudgePlugin removed — no longer needed
+// (function body below deleted)
+function checkAndNudgePlugin() { return; }
+/*
   const NUDGE_ID = "penpot-vf-nudge";
 
   if (document.getElementById(NUDGE_ID)) return;
@@ -2734,15 +2741,12 @@ function checkAndNudgePlugin() {
     document.body.appendChild(wrap);
   });
 }
+*/
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SERVICE WORKER
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-chrome.runtime.onInstalled.addListener(({ reason }) => {
-  if (reason === "install") {
-    chrome.tabs.create({ url: "https://penpot.app" });
-  }
-});
+chrome.runtime.onInstalled.addListener(() => {});
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SERVICE WORKER: image prefetch
@@ -2926,35 +2930,4 @@ chrome.action.onClicked.addListener(async (tab) => {
   // ← listener returns here, before callback fires
 });
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// SERVICE WORKER: plugin install nudge
-// Injects the nudge content script whenever the user navigates to or activates
-// a Penpot workspace tab.
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-function isPenpotTab(url) {
-  try {
-    const { hostname } = new URL(url);
-    // Match app.penpot.app, design.penpot.app, or any *.penpot.app subdomain.
-    // No path restriction — Penpot is a SPA and workspace navigation
-    // doesn't always trigger a full page load.
-    return hostname === "penpot.app" || hostname.endsWith(".penpot.app");
-  } catch {
-    return false;
-  }
-}
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (changeInfo.status !== "complete") return;
-  if (!tab.url || !isPenpotTab(tab.url)) return;
-  chrome.scripting
-    .executeScript({ target: { tabId }, func: checkAndNudgePlugin })
-    .catch(() => {});
-});
-
-chrome.tabs.onActivated.addListener(async ({ tabId }) => {
-  const tab = await chrome.tabs.get(tabId).catch(() => null);
-  if (!tab?.url || !isPenpotTab(tab.url)) return;
-  chrome.scripting
-    .executeScript({ target: { tabId }, func: checkAndNudgePlugin })
-    .catch(() => {});
-});

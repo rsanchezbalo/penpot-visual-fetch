@@ -5,8 +5,7 @@
   "description": "Capture any web element and paste it into Penpot as editable layers.",
   "homepage_url": "https://penpot.app",
   "background": {
-    "service_worker": "background.js",
-    "scripts": ["background.js"]
+    "service_worker": "background.js"
   },
   "action": {
     "default_title": "Capture element for Penpot",
@@ -29,7 +28,11 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "penpot-visual-fetch@penpot.app",
-      "strict_min_version": "129.0"
+      "strict_min_version": "129.0",
+      "data_collection_permissions": {
+        "required": [],
+        "optional": []
+      }
     }
   },
   "icons": {

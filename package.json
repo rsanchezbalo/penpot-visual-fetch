@@ -7,9 +7,10 @@
     "dev": "esbuild src/background.js --bundle --sourcemap --outfile=background.js --watch",
     "watch": "esbuild src/background.js --bundle --sourcemap --outfile=background.js --watch",
     "pack:chrome": "npm run build && powershell -Command \"Compress-Archive -Force -Path background.js,manifest.json,icons -DestinationPath penpot-visual-fetch-chrome.zip\"",
-    "pack:firefox": "npm run build && powershell -Command \"Compress-Archive -Force -Path background.js,manifest.json,icons -DestinationPath penpot-visual-fetch-firefox.zip\""
+    "pack:firefox": "npm run build && web-ext build --source-dir . --artifacts-dir . --filename penpot-visual-fetch-firefox.zip --overwrite-dest --ignore-files src esbuild.config.mjs package.json package-lock.json node_modules penpot-visual-fetch-chrome.zip penpot-visual-fetch-source.zip README.md PRIVACY.md LICENSE .gitignore .git"
   },
   "devDependencies": {
-    "esbuild": "^0.24.0"
+    "esbuild": "^0.24.0",
+    "web-ext": "^10.1.0"
   }
 }
