@@ -165,7 +165,7 @@ async function pickElement() {
 
     infoMainLine = document.createElement("div");
     infoMainLine.style.cssText =
-      "max-width:min(70vw,760px);display:flex;justify-content:flex-end;overflow:hidden;position:relative;";
+      "max-width:min(70vw,760px);display:flex;justify-content:flex-end;overflow:hidden;position:relative;opacity:1;transform:translateY(0);transition:opacity .09s ease,transform .09s ease;";
 
     infoOverflowPill = document.createElement("span");
     infoOverflowPill.textContent = "<...";
@@ -203,7 +203,7 @@ async function pickElement() {
 
     infoMetaLine = document.createElement("div");
     infoMetaLine.style.cssText =
-      "max-width:min(70vw,760px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(0,0,0,0.6);font-size:11px;";
+      "max-width:min(70vw,760px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(0,0,0,0.6);font-size:11px;opacity:1;transform:translateY(0);transition:opacity .09s ease,transform .09s ease;";
 
     infoEl.appendChild(infoMainLine);
     infoEl.appendChild(infoMetaLine);
@@ -471,6 +471,18 @@ async function pickElement() {
     if (infoPathList) {
       infoPathList.replaceChildren();
       for (let i = 0; i < parts.length; i++) {
+        if (i > 0) {
+          const sep = document.createElement("li");
+          sep.textContent = ">";
+          sep.style.cssText = [
+            "font-size:11px",
+            "line-height:1.5",
+            "color:rgba(0,0,0,0.38)",
+            "padding:0 1px",
+          ].join(";");
+          sep.setAttribute("aria-hidden", "true");
+          infoPathList.appendChild(sep);
+        }
         const li = document.createElement("li");
         const hue = 262 + i * 11;
         li.textContent = parts[i];
@@ -611,9 +623,100 @@ async function pickElement() {
   tick();
 
   return new Promise((resolve) => {
+    let captureFx = null;
+    let captureTimer = null;
+    let isPicking = false;
+
+    function cleanupCaptureFx() {
+      if (captureTimer) {
+        clearTimeout(captureTimer);
+        captureTimer = null;
+      }
+      captureFx?.remove();
+      captureFx = null;
+      isPicking = false;
+    }
+
+    function playCaptureAnimation(el, done) {
+      if (!(el instanceof HTMLElement)) {
+        done();
+        return;
+      }
+
+      cleanupCaptureFx();
+
+      const rect = el.getBoundingClientRect();
+      const accent = accentFromElement(el);
+      const borderRadius = window.getComputedStyle(el).borderRadius || "8px";
+
+      captureFx = document.createElement("div");
+      captureFx.style.cssText =
+        "position:fixed;inset:0;pointer-events:none;z-index:2147483647;overflow:hidden;";
+
+      const box = document.createElement("div");
+      box.style.cssText = [
+        "position:absolute",
+        `left:${rect.left}px`,
+        `top:${rect.top}px`,
+        `width:${rect.width}px`,
+        `height:${rect.height}px`,
+        "box-sizing:border-box",
+        `border:2px solid ${accent.border}`,
+        `background:${accent.fill}`,
+        `border-radius:${borderRadius}`,
+        "overflow:hidden",
+        "opacity:0.95",
+      ].join(";");
+
+      const scanSheet = document.createElement("div");
+      const sheetHeight = Math.max(56, Math.round(rect.height * 0.72));
+      scanSheet.style.cssText = [
+        "position:absolute",
+        "left:0",
+        `bottom:-${sheetHeight}px`,
+        "width:100%",
+        `height:${sheetHeight}px`,
+        "pointer-events:none",
+        "opacity:1",
+        `background:linear-gradient(to top, ${accent.border}ff 0%, ${accent.border}d9 16%, ${accent.border}8a 38%, ${accent.border}52 58%, rgba(255,255,255,0.22) 70%, rgba(255,255,255,0) 100%)`,
+        "box-shadow:0 0 24px rgba(124,92,191,0.34), 0 0 42px rgba(124,92,191,0.2)",
+        "filter:blur(0.35px)",
+        "transform:translateY(0)",
+        "transition:transform .72s cubic-bezier(.2,.72,.18,1),opacity .72s ease",
+      ].join(";");
+
+      const scanEdge = document.createElement("div");
+      scanEdge.style.cssText = [
+        "position:absolute",
+        "left:0",
+        "bottom:0",
+        "width:100%",
+        "height:10px",
+        `background:linear-gradient(to top, #ffffff, ${accent.border} 36%, ${accent.border}b8 72%, rgba(255,255,255,0) 100%)`,
+        "box-shadow:0 0 20px rgba(124,92,191,0.44), 0 0 10px rgba(255,255,255,0.45)",
+      ].join(";");
+      scanSheet.appendChild(scanEdge);
+
+      box.appendChild(scanSheet);
+      captureFx.appendChild(box);
+      document.body.appendChild(captureFx);
+
+      requestAnimationFrame(() => {
+        const travel = -(rect.height + sheetHeight + 12);
+        scanSheet.style.transform = `translateY(${travel}px)`;
+        scanSheet.style.opacity = "0.34";
+      });
+
+      captureTimer = setTimeout(() => {
+        cleanupCaptureFx();
+        done();
+      }, 760);
+    }
+
     function cleanup() {
       if (state === "complete") return;
       state = "complete";
+      cleanupCaptureFx();
       overlay.remove();
       outlineWrap.remove();
       toastEl?.remove();
@@ -633,6 +736,7 @@ async function pickElement() {
     }
 
     function pick() {
+      if (isPicking) return;
       const el = currentTarget ?? resolveTarget(pinned ?? currentEl);
       if (!el) {
         finish(null);
@@ -641,7 +745,10 @@ async function pickElement() {
       const attr = "data-penpot-pick";
       const id = Date.now();
       el.setAttribute(attr, String(id));
-      finish(`[${attr}="${id}"]`);
+      isPicking = true;
+      playCaptureAnimation(el, () => {
+        finish(`[${attr}="${id}"]`);
+      });
     }
 
     // Click on window with capture — fires even when overlay has pointer-events:none
@@ -2722,14 +2829,13 @@ function showToast(
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // CONTENT SCRIPT: processing indicator
-// Shows a rotating border animation over the picked element while capture
-// is in progress. Blocks interaction via a fixed blanket.
+// Shows a static border over the picked element while capture is in progress.
+// Blocks interaction via a fixed blanket.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 function showPickedIndicator(selector) {
   const IDS = {
     blanket: "ps-blanket",
     spinner: "ps-spinner",
-    fade: "ps-picker-fade",
     styles: "ps-indicator-styles",
   };
   Object.values(IDS).forEach((id) => document.getElementById(id)?.remove());
@@ -2747,13 +2853,12 @@ function showPickedIndicator(selector) {
   const style = document.createElement("style");
   style.id = IDS.styles;
   style.textContent = [
-    "@keyframes ps-rotate{to{rotate:360deg}}",
     "@keyframes ps-fade-in{from{opacity:0}to{opacity:1}}",
     "@keyframes ps-fade-out{from{opacity:1}to{opacity:0}}",
   ].join("");
   document.head?.appendChild(style);
 
-  // Rotating dashed-border spinner around the picked element
+  // Static border around the picked element while capture runs
   const spinner = document.createElement("div");
   spinner.id = IDS.spinner;
   Object.assign(spinner.style, {
@@ -2768,52 +2873,8 @@ function showPickedIndicator(selector) {
     pointerEvents: "none",
     zIndex: "2147483646",
     animation: "ps-fade-in 250ms ease-out forwards",
-  });
-  // Use an SVG rect with animated stroke-dashoffset for the spinning effect
-  const svgNS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("width", "100%");
-  svg.setAttribute("height", "100%");
-  svg.style.cssText = "position:absolute;inset:0;";
-  const rectEl = document.createElementNS(svgNS, "rect");
-  const perimeter = 2 * (w + h);
-  rectEl.setAttribute("x", "1");
-  rectEl.setAttribute("y", "1");
-  rectEl.setAttribute("width", String(Math.max(1, w - 2)));
-  rectEl.setAttribute("height", String(Math.max(1, h - 2)));
-  rectEl.setAttribute("rx", String(parseFloat(br) || 0));
-  rectEl.setAttribute("fill", "none");
-  rectEl.setAttribute("stroke", "#7c5cbf");
-  rectEl.setAttribute("stroke-width", "2");
-  rectEl.setAttribute(
-    "stroke-dasharray",
-    `${perimeter * 0.25} ${perimeter * 0.75}`,
-  );
-  rectEl.style.cssText = `animation: ps-rotate 2s linear infinite; transform-origin: center;`;
-  // SVG stroke-dashoffset animation via CSS
-  rectEl.animate([{ strokeDashoffset: perimeter }, { strokeDashoffset: 0 }], {
-    duration: 1800,
-    iterations: Infinity,
-    easing: "linear",
-  });
-  svg.appendChild(rectEl);
-  spinner.appendChild(svg);
-
-  // Fade-out of the pick outline (matches picker outline color)
-  const fade = document.createElement("div");
-  fade.id = IDS.fade;
-  Object.assign(fade.style, {
-    position: "absolute",
-    top: top + "px",
-    left: left + "px",
-    width: w + "px",
-    height: h + "px",
-    borderRadius: br || "0px",
     border: "2px solid #7c5cbf",
-    boxSizing: "border-box",
-    pointerEvents: "none",
-    animation: "ps-fade-out 300ms ease-out forwards",
-    zIndex: "2147483646",
+    background: "rgba(124,92,191,0.04)",
   });
 
   // Interaction-blocking blanket while processing
@@ -2827,7 +2888,6 @@ function showPickedIndicator(selector) {
   });
 
   document.body.appendChild(blanket);
-  document.body.appendChild(fade);
   document.body.appendChild(spinner);
 }
 
@@ -2839,12 +2899,9 @@ function hidePickedIndicator() {
   if (!spinner) return;
   spinner.style.animation = "ps-fade-out 200ms ease-in forwards";
   const cleanup = () => {
-    [
-      "ps-spinner",
-      "ps-blanket",
-      "ps-picker-fade",
-      "ps-indicator-styles",
-    ].forEach((id) => document.getElementById(id)?.remove());
+    ["ps-spinner", "ps-blanket", "ps-indicator-styles"].forEach((id) =>
+      document.getElementById(id)?.remove(),
+    );
   };
   spinner.addEventListener("animationend", cleanup, { once: true });
   setTimeout(cleanup, 350);
