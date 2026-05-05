@@ -125,10 +125,90 @@ async function pickElement() {
   const outlineWrap = document.createElement("div");
   outlineWrap.style.cssText =
     "position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2147483645;";
+  const parentOutline = document.createElement("div");
+  parentOutline.style.cssText =
+    "position:absolute;border:1px dashed rgba(124,92,191,0.5);box-sizing:border-box;background:transparent;border-radius:2px;top:0;left:0;opacity:0;transition:translate .08s ease,width .08s ease,height .08s ease;";
   const outline = document.createElement("div");
   outline.style.cssText =
     "position:absolute;border:2px solid #7c5cbf;box-sizing:border-box;background:rgba(124,92,191,0.06);border-radius:2px;top:0;left:0;opacity:0;transition:translate .08s ease,width .08s ease,height .08s ease;";
+  outlineWrap.appendChild(parentOutline);
   outlineWrap.appendChild(outline);
+
+  // ── HUD (only in top frame) ──────────────────────────────────────────────────
+  let infoEl = null;
+  let infoMainLine = null;
+  let infoMetaLine = null;
+  let infoPathList = null;
+  let infoOverflowPill = null;
+  if (isTop) {
+    infoEl = document.createElement("div");
+    infoEl.style.cssText = [
+      "position:fixed",
+      "bottom:14px",
+      "left:14px",
+      "z-index:2147483647",
+      "pointer-events:none",
+      "max-width:min(70vw,760px)",
+      "background:rgba(255,255,255,0.97)",
+      "color:rgba(0,0,0,0.68)",
+      "font:500 11.5px/1.35 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif",
+      "-webkit-font-smoothing:antialiased",
+      "padding:7px 10px",
+      "border-radius:8px",
+      "display:flex",
+      "flex-direction:column",
+      "gap:2px",
+      "box-shadow:0 4px 24px rgba(0,0,0,0.1),0 0 0 1px rgba(0,0,0,0.06)",
+      "opacity:0",
+      "transition:opacity .15s ease",
+    ].join(";");
+
+    infoMainLine = document.createElement("div");
+    infoMainLine.style.cssText =
+      "max-width:min(70vw,760px);display:flex;justify-content:flex-end;overflow:hidden;position:relative;";
+
+    infoOverflowPill = document.createElement("span");
+    infoOverflowPill.textContent = "<...";
+    infoOverflowPill.style.cssText = [
+      "position:absolute",
+      "left:0",
+      "top:50%",
+      "transform:translateY(-50%)",
+      "display:none",
+      "padding:1px 6px",
+      "border-radius:999px",
+      "font-size:10px",
+      "line-height:1.45",
+      "background:rgba(255,255,255,0.96)",
+      "border:1px solid rgba(255,255,255,0.7)",
+      "color:rgba(0,0,0,0.72)",
+      "box-shadow:0 0 0 1px rgba(0,0,0,0.12)",
+    ].join(";");
+
+    infoPathList = document.createElement("ul");
+    infoPathList.style.cssText = [
+      "display:flex",
+      "align-items:center",
+      "gap:4px",
+      "padding:0",
+      "margin:0",
+      "list-style:none",
+      "flex-shrink:0",
+      "min-width:max-content",
+      "white-space:nowrap",
+    ].join(";");
+
+    infoMainLine.appendChild(infoPathList);
+    infoMainLine.appendChild(infoOverflowPill);
+
+    infoMetaLine = document.createElement("div");
+    infoMetaLine.style.cssText =
+      "max-width:min(70vw,760px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(0,0,0,0.6);font-size:11px;";
+
+    infoEl.appendChild(infoMainLine);
+    infoEl.appendChild(infoMetaLine);
+    document.body.appendChild(infoEl);
+  }
 
   // ── Toast (only in top frame) ─────────────────────────────────────────────────
   let toastEl = null;
@@ -208,6 +288,12 @@ async function pickElement() {
     toastEl.appendChild(makeKbd("↓"));
     toastEl.appendChild(makeText("to fine-tune target"));
     toastEl.appendChild(makeDot());
+    toastEl.appendChild(makeKbd("r"));
+    toastEl.appendChild(makeText("to switch root mode"));
+    toastEl.appendChild(makeDot());
+    toastEl.appendChild(makeKbd("h"));
+    toastEl.appendChild(makeText("to hide HUD"));
+    toastEl.appendChild(makeDot());
     toastEl.appendChild(makeKbd("esc"));
     toastEl.appendChild(makeText("to cancel"));
 
@@ -234,8 +320,97 @@ async function pickElement() {
 
   let pinned = null; // element locked by keyboard nav
   let currentEl = null; // element under cursor
+  let currentTarget = null; // element currently outlined (mode-aware)
+  let hudVisible = true;
   const navBack = [];
   const navFwd = [];
+  const modeOrder = ["element", "container", "page"];
+  let modeIdx = 0;
+
+  function modeLabel() {
+    return modeOrder[modeIdx] === "element"
+      ? "Element"
+      : modeOrder[modeIdx] === "container"
+        ? "Container"
+        : "Page";
+  }
+
+  function shortNodeLabel(el) {
+    if (!el || !(el instanceof HTMLElement)) return "unknown";
+    let label = el.tagName.toLowerCase();
+    if (el.id) label += `#${el.id.slice(0, 24)}`;
+    const classes = Array.from(el.classList).slice(0, 2);
+    if (classes.length) label += `.${classes.join(".")}`;
+    return label;
+  }
+
+  function pathParts(el) {
+    if (!el) return [];
+    const parts = [];
+    let cur = el;
+    while (
+      cur &&
+      cur instanceof HTMLElement &&
+      cur !== document.body &&
+      cur !== document.documentElement &&
+      parts.length < 4
+    ) {
+      parts.unshift(shortNodeLabel(cur));
+      cur = cur.parentElement;
+    }
+    if (cur === document.body || cur === document.documentElement)
+      parts.unshift("body");
+    return parts;
+  }
+
+  function accentFromElement(el) {
+    // Subtle hue shift per element helps users perceive jumps while navigating.
+    if (!el) {
+      return {
+        border: "#7c5cbf",
+        fill: "rgba(124,92,191,0.06)",
+        parent: "rgba(124,92,191,0.5)",
+      };
+    }
+    const tag = el.tagName || "";
+    const id = el.id || "";
+    let depth = 0;
+    let p = el.parentElement;
+    while (p && p !== document.body && p !== document.documentElement) {
+      depth++;
+      p = p.parentElement;
+    }
+    const siblingIndex =
+      el.parentElement && el.parentElement.children
+        ? Array.prototype.indexOf.call(el.parentElement.children, el)
+        : 0;
+    const seed = (tag.length * 19 + id.length * 11 + depth * 7 + siblingIndex * 5) % 18;
+    const hue = 258 + seed - 9; // around original purple, softly shifted
+    return {
+      border: `hsl(${hue} 47% 52%)`,
+      fill: `hsl(${hue} 47% 52% / 0.08)`,
+      parent: `hsl(${hue} 45% 50% / 0.5)`,
+    };
+  }
+
+  function applyAccent(targetEl) {
+    const c = accentFromElement(targetEl);
+    outline.style.borderColor = c.border;
+    outline.style.background = c.fill;
+    parentOutline.style.borderColor = c.parent;
+  }
+
+  function setOutlineRect(el, targetOutline) {
+    if (!el) {
+      targetOutline.style.opacity = "0";
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    targetOutline.style.opacity = "1";
+    targetOutline.style.translate = `${r.left}px ${r.top}px`;
+    targetOutline.style.width = r.width + "px";
+    targetOutline.style.height = r.height + "px";
+  }
 
   function getHovered() {
     // elementsFromPoint includes overlay but we filter it via skipEls.
@@ -256,17 +431,95 @@ async function pickElement() {
     );
   }
 
-  function highlightEl(el) {
-    if (!el) {
-      outline.style.opacity = "0";
+  function findContainerRoot(el) {
+    const semantic = new Set([
+      "MAIN",
+      "SECTION",
+      "ARTICLE",
+      "ASIDE",
+      "NAV",
+      "HEADER",
+      "FOOTER",
+      "FORM",
+    ]);
+    let cur = el;
+    let highest = el;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      highest = cur;
+      if (semantic.has(cur.tagName)) return cur;
+      cur = cur.parentElement;
+    }
+    return highest;
+  }
+
+  function resolveTarget(baseEl) {
+    if (!baseEl) return null;
+    if (modeOrder[modeIdx] === "page")
+      return document.body ?? document.documentElement;
+    if (modeOrder[modeIdx] === "container") return findContainerRoot(baseEl);
+    return baseEl;
+  }
+
+  function updateHud(targetEl) {
+    if (!infoEl) return;
+    if (!targetEl || !hudVisible) {
+      infoEl.style.opacity = "0";
+      if (infoOverflowPill) infoOverflowPill.style.display = "none";
       return;
     }
-    const r = el.getBoundingClientRect();
-    outline.style.opacity = "1";
-    outline.style.translate = `${r.left}px ${r.top}px`;
-    outline.style.width = r.width + "px";
-    outline.style.height = r.height + "px";
-    currentEl = el;
+    const parts = pathParts(targetEl);
+    if (infoPathList) {
+      infoPathList.replaceChildren();
+      for (let i = 0; i < parts.length; i++) {
+        const li = document.createElement("li");
+        const hue = 262 + i * 11;
+        li.textContent = parts[i];
+        li.style.cssText = [
+          "padding:1px 7px",
+          "border-radius:5px",
+          "font-size:11px",
+          "line-height:1.5",
+          `background:hsl(${hue} 100% 97%)`,
+          `border:1px solid hsl(${hue} 78% 72% / 0.95)`,
+          `color:hsl(${hue} 52% 34%)`,
+        ].join(";");
+        li.setAttribute("data-depth", String(i + 1));
+        infoPathList.appendChild(li);
+      }
+    }
+
+    const r = targetEl.getBoundingClientRect();
+    if (infoMetaLine)
+      infoMetaLine.textContent = `${modeLabel()} • ${shortNodeLabel(targetEl)} • ${Math.round(
+        r.width,
+      )}x${Math.round(r.height)}`;
+
+    if (infoMainLine && infoPathList && infoOverflowPill) {
+      const isOverflow = infoPathList.scrollWidth > infoMainLine.clientWidth + 1;
+      infoOverflowPill.style.display = isOverflow ? "inline-block" : "none";
+    }
+
+    infoEl.style.opacity = "1";
+  }
+
+  function highlightEl(baseEl) {
+    const target = resolveTarget(baseEl);
+    currentEl = baseEl;
+    currentTarget = target;
+    if (!target) {
+      setOutlineRect(null, outline);
+      setOutlineRect(null, parentOutline);
+      updateHud(null);
+      return;
+    }
+    applyAccent(target);
+    setOutlineRect(target, outline);
+    if (modeOrder[modeIdx] === "page") {
+      setOutlineRect(null, parentOutline);
+    } else {
+      setOutlineRect(findVisibleParent(target), parentOutline);
+    }
+    updateHud(target);
   }
 
   function findVisibleParent(el) {
@@ -313,24 +566,34 @@ async function pickElement() {
     if (state === "complete") return;
     requestAnimationFrame(tick);
     if (state === "wait") {
-      outline.style.opacity = "0";
+      setOutlineRect(null, outline);
+      setOutlineRect(null, parentOutline);
+      updateHud(null);
       return;
     }
     if (state === "move-to-child-document") {
-      outline.style.opacity = "0";
+      setOutlineRect(null, outline);
+      setOutlineRect(null, parentOutline);
+      updateHud(null);
       overlay.style.pointerEvents = "none";
       state = "run";
       currentEl = null;
+      currentTarget = null;
       return;
     }
     if (!document.hasFocus() || document.activeElement?.tagName === "IFRAME")
       window.focus();
     const el = pinned ?? getHovered();
     if (!el) {
-      outline.style.opacity = "0";
+      setOutlineRect(null, outline);
+      setOutlineRect(null, parentOutline);
+      updateHud(null);
       return;
     }
-    if (el.tagName === "IFRAME" || el.tagName === "FRAME") {
+    if (
+      modeOrder[modeIdx] !== "page" &&
+      (el.tagName === "IFRAME" || el.tagName === "FRAME")
+    ) {
       state = "move-to-child-document";
       return;
     }
@@ -354,6 +617,7 @@ async function pickElement() {
       overlay.remove();
       outlineWrap.remove();
       toastEl?.remove();
+      infoEl?.remove();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("click", onClick, true);
       window.removeEventListener("pointerdown", onPointerDown, true);
@@ -369,7 +633,7 @@ async function pickElement() {
     }
 
     function pick() {
-      const el = pinned ?? currentEl;
+      const el = currentTarget ?? resolveTarget(pinned ?? currentEl);
       if (!el) {
         finish(null);
         return;
@@ -450,6 +714,18 @@ async function pickElement() {
           pinned = sibling;
           highlightEl(pinned);
         }
+      } else if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        e.stopPropagation();
+        modeIdx = (modeIdx + 1) % modeOrder.length;
+        navBack.length = 0;
+        navFwd.length = 0;
+        highlightEl(pinned ?? currentEl);
+      } else if (e.key.toLowerCase() === "h") {
+        e.preventDefault();
+        e.stopPropagation();
+        hudVisible = !hudVisible;
+        updateHud(currentTarget ?? resolveTarget(pinned ?? currentEl));
       }
     }
 
